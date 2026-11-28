@@ -8,12 +8,33 @@ export async function POST(req) {
     }
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     const prompt =
-      'You turn a plain-English expense sentence into a bill split. ' +
-            'Return ONLY strict JSON with these keys: amount (number, the total), ' +
-      'people (whole number, how many share it), each (number, amount per person), ' +
-      'paidBy (the payer name; use "You" if the sentence does not say who paid), ' +
-      'description (short text). No markdown, no extra words.\n\nSentence: "' + sentence + '"';
+    'Convert the plain-English expense sentence into a bill split. ' +
+    'Return ONLY strict JSON with exactly these keys: ' +
+    'amount (number), people (whole number), each (number), ' +
+    'paidBy (string), and description (short expense title).\n\n' +
+    'People is the total number sharing the expense, including the user. ' +
+    '"Split with 2 friends" means 3 people total: You and 2 friends. ' +
+    '"Just me" means 1 person: You. ' +
+    'Count named people only when they share the expense. ' +
+    'Calculate each as amount divided by people and round to 2 decimal places.\n\n' +
+    'Paid-by rules: When the sentence says an expense is split with friends or named people, ' +
+    'assume all those participants paid jointly. For unnamed friends, include the count ' +
+    'in paidBy, such as "You and 2 friends". For named participants, list their names. ' +
+    'If the sentence explicitly says one person paid, use only that person as paidBy. ' +
+    'If no one else is specified as payer and there is no joint split, use "You".\n\n' +
+    'Examples:\n' +
+    '- "Dinner cost 1200, split with 2 friends" -> ' +
+    '{"amount":1200,"people":3,"each":400,"paidBy":"You and 2 friends","description":"Dinner"}\n' +
+    '- "Just me, lunch was 800" -> ' +
+    '{"amount":800,"people":1,"each":800,"paidBy":"You","description":"Lunch"}\n' +
+    '- "Dinner for 1200, split among me, Raj and Priya" -> ' +
+    '{"amount":1200,"people":3,"each":400,"paidBy":"You, Raj, and Priya","description":"Dinner"}\n' +
+    '- "Raj paid 900 for dinner split among me, Raj and Priya" -> ' +
+    '{"amount":900,"people":3,"each":300,"paidBy":"Raj","description":"Dinner"}\n\n' +
+    'No markdown or extra words. ' +
+    'Sentence: "' + sentence + '"';
     // The free AI can be busy — try up to 3 times before giving up.
+    // me, raj and priya had dinner for 1200
     let response;
     for (let attempt = 1; attempt <= 3; attempt++) {
       try {
