@@ -32,6 +32,8 @@ export async function POST(req) {
     '- "Raj paid 900 for dinner split among me, Raj and Priya" -> ' +
     '{"amount":900,"people":3,"each":300,"paidBy":"Raj","description":"Dinner"}\n\n' +
     'No markdown or extra words. ' +
+    '- "paid 600 for the movie, split 3 ways" -> ' +
+    '{"amount":600,"people":3,"each":200,"paidBy":"You and 2 friends","description":"Movie"}\n' +
     'Sentence: "' + sentence + '"';
     // The free AI can be busy — try up to 3 times before giving up.
     // me, raj and priya had dinner for 1200
