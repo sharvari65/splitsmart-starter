@@ -1,8 +1,36 @@
 import { GoogleGenAI } from '@google/genai';
 
+const parseExplicitPayerExpense = (sentence) => {
+  const match = sentence.match(/^\s*(.+?)\s+paid\s+(?:₹\s*)?(\d+(?:,\d{3})*(?:\.\d{1,2})?)\s+for\s+(.+?)\s*$/i);
+  if (!match) return null;
+
+  const amount = Number(match[2].replace(/,/g, ''));
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+
+  const description = match[3].trim();
+  const category = /\b(bus|buses|cab|taxi|train|metro|flight|airfare|uber|ola|rickshaw|auto|fuel|petrol|toll|parking|fare)\b/i.test(description)
+    ? 'Travel'
+    : 'Other';
+
+  return {
+    amount,
+    people: 1,
+    each: amount,
+    paidBy: match[1].trim(),
+    description,
+    category,
+  };
+};
+
 export async function POST(req) {
   try {
     const { sentence } = await req.json();
+    if (typeof sentence !== 'string' || !sentence.trim()) {
+      return Response.json({ error: 'An expense description is required' }, { status: 400 });
+    }
+    const explicitPayerExpense = parseExplicitPayerExpense(sentence);
+    if (explicitPayerExpense) return Response.json(explicitPayerExpense);
+
     if (!process.env.GEMINI_API_KEY) {
       return Response.json({ error: 'GEMINI_API_KEY is missing' }, { status: 500 });
     }
@@ -45,6 +73,8 @@ export async function POST(req) {
     '{"amount":1200,"people":3,"each":400,"paidBy":"You, Raj, and Priya","description":"Dinner","category":"Other"}\n' +
     '- "Raj paid 900 for dinner split among me, Raj and Priya" -> ' +
     '{"amount":900,"people":3,"each":300,"paidBy":"Raj","description":"Dinner","category":"Other"}\n\n' +
+    '- "test userB paid 40 for water bottle" -> ' +
+    '{"amount":40,"people":1,"each":40,"paidBy":"test userB","description":"water bottle","category":"Other"}\n\n' +
     'No markdown or extra words. ' +
     '- "paid 600 for the movie, split 3 ways" -> ' +
     '{"amount":600,"people":3,"each":200,"paidBy":"You and 2 friends","description":"Movie","category":"Other"}\n' +
