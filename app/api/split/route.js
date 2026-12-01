@@ -1,13 +1,14 @@
 import { GoogleGenAI } from '@google/genai';
 
 const parseExplicitPayerExpense = (sentence) => {
-  const match = sentence.match(/^\s*(.+?)\s+paid\s+(?:₹\s*)?(\d+(?:,\d{3})*(?:\.\d{1,2})?)\s+for\s+(.+?)\s*$/i);
+  const match = sentence.match(/^\s*(.+?)\s+paid\s+(?:₹\s*)?(\d+(?:,\d{3})*(?:\.\d{1,2})?)\s*(?:rupees?|rs\.?|inr)?\s+for\s+(.+?)\s*$/i);
   if (!match) return null;
 
   const amount = Number(match[2].replace(/,/g, ''));
   if (!Number.isFinite(amount) || amount <= 0) return null;
 
   const description = match[3].trim();
+  const payer = match[1].trim();
   const category = /\b(bus|buses|cab|taxi|train|metro|flight|airfare|uber|ola|rickshaw|auto|fuel|petrol|toll|parking|fare)\b/i.test(description)
     ? 'Travel'
     : 'Other';
@@ -16,7 +17,7 @@ const parseExplicitPayerExpense = (sentence) => {
     amount,
     people: 1,
     each: amount,
-    paidBy: match[1].trim(),
+    paidBy: /^(i|me|myself|you)$/i.test(payer) ? 'You' : payer,
     description,
     category,
   };
