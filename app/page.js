@@ -334,7 +334,11 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
         if (error) {
           if (isCurrent) {
             joiningInviteRef.current = '';
-            setActionError('We couldn’t join this group from the invite. Check the link or ask the group owner for a fresh one.');
+            setActionError(
+              ['PGRST202', '42883', '42501'].includes(error.code)
+                ? 'Group invitations need the latest database setup. Run supabase/schema_hour6.sql in your Supabase SQL Editor.'
+                : 'We couldn’t join this group from the invite. Check the link or ask the group owner for a fresh one.'
+            );
           }
           return;
         }
@@ -501,6 +505,7 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
             full_name: normalizeFullName(fullName),
             mobile_number: `+91${mobileNumber}`,
           },
+          emailRedirectTo: window.location.href,
         },
       });
       if (error) {
@@ -584,7 +589,11 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
     try {
       const { data, error } = await supabase.rpc('join_group', { code: inviteCode });
       if (error) {
-        setActionError('We couldn’t join that group. Check the code and try again.');
+        setActionError(
+          ['PGRST202', '42883', '42501'].includes(error.code)
+            ? 'Group invitations need the latest database setup. Run supabase/schema_hour6.sql in your Supabase SQL Editor.'
+            : 'We couldn’t join that group. Check the code and try again.'
+        );
         return;
       }
       await loadGroups();

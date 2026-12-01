@@ -149,17 +149,40 @@ revoke all on function public.can_read_group_profile(uuid) from public;
 grant execute on function public.can_read_group_profile(uuid) to authenticated;
 
 -- join a group by its code (runs as owner, so it can find the group)
-create or replace function join_group(code text)
-returns uuid language plpgsql security definer
-set search_path = public as $$
-declare gid uuid;
+create or replace function public.join_group(code text)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  gid uuid;
+  current_user_id uuid := auth.uid();
+  normalized_code text := upper(btrim(code));
 begin
-  select id into gid from groups where join_code = upper(trim(code));
-  if gid is null then raise exception 'No group with that code'; end if;
-  insert into group_members (group_id, user_id) values (gid, auth.uid())
+  if current_user_id is null then
+    raise exception 'Sign in is required to join a group';
+  end if;
+  if nullif(normalized_code, '') is null then
+    raise exception 'A group invite code is required';
+  end if;
+
+  select id into gid
+  from public.groups
+  where join_code = normalized_code;
+
+  if gid is null then
+    raise exception 'No group with that code';
+  end if;
+
+  insert into public.group_members (group_id, user_id)
+  values (gid, current_user_id)
     on conflict do nothing;
   return gid;
-end; $$;
+end;
+$$;
+revoke all on function public.join_group(text) from public, anon;
+grant execute on function public.join_group(text) to authenticated;
 
 -- turn on Row-Level Security, then the rules (safe to re-run)
 alter table groups        enable row level security;

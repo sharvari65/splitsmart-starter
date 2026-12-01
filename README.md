@@ -107,6 +107,8 @@ to install the protected admin operations.
 
 Select a group and choose **Share invite** to send a referral message containing a join link.
 Recipients who open the link are added to the group after signing in or creating an account.
+If email confirmation is enabled, the invite link is preserved through confirmation. In Supabase
+Authentication → URL Configuration, allow your app URL as a redirect URL.
 
 ## Expense management
 
