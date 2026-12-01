@@ -17,7 +17,8 @@ export async function POST(req) {
     'If no category is specified but the expense clearly involves transport (such as a bus, cab, taxi, train, metro, flight, or fare), use Travel. ' +
     'If no category is specified and no category can be inferred, use Other.\n\n' +
     'People is the total number sharing the expense, including the user. ' +
-    '"Split with 2 friends" means 3 people total: You and 2 friends. ' +
+    'When the user says "with N friends", interpret N as the total number sharing, including the user. ' +
+    'For example, "with 3 friends" means 3 people total: You and 2 other members. ' +
     '"Just me" means 1 person: You. ' +
     'For a short entry with a title followed by a number, treat the final number as the amount and the preceding words as the description. ' +
     'Count named people only when they share the expense. ' +
@@ -36,6 +37,8 @@ export async function POST(req) {
     '{"amount":40,"people":1,"each":40,"paidBy":"You","description":"Bus","category":"Travel"}\n' +
     '- "Dinner cost 1200, split with 2 friends" -> ' +
     '{"amount":1200,"people":3,"each":400,"paidBy":"You and 2 friends","description":"Dinner","category":"Other"}\n' +
+    '- "Popcorn for 400 with 3 friends" -> ' +
+    '{"amount":400,"people":3,"each":133.33,"paidBy":"You and 2 friends","description":"Popcorn","category":"Other"}\n' +
     '- "Just me, lunch was 800" -> ' +
     '{"amount":800,"people":1,"each":800,"paidBy":"You","description":"Lunch","category":"Other"}\n' +
     '- "Dinner for 1200, split among me, Raj and Priya" -> ' +

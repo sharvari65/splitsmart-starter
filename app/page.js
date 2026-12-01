@@ -142,6 +142,7 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
   const [loadingMembers, setLoadingMembers] = useState(false);
   const [membersError, setMembersError] = useState('');
   const [text, setText] = useState('');
+  const [expenseCategory, setExpenseCategory] = useState('Other');
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [splitMenuOpen, setSplitMenuOpen] = useState(false);
   const [addingExpense, setAddingExpense] = useState(false);
@@ -729,12 +730,7 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
       const paidBy = typeof split.paidBy === 'string' && split.paidBy.trim()
         ? split.paidBy.trim()
         : 'You';
-      const parsedCategory = expenseCategories.find((option) => (
-        option.toLowerCase() === String(split.category || '').trim().toLowerCase()
-      ));
-      const category = parsedCategory && parsedCategory !== 'Other'
-        ? parsedCategory
-        : inferExpenseCategory(`${t} ${name}`) || parsedCategory || 'Other';
+      const category = expenseCategories.includes(expenseCategory) ? expenseCategory : 'Other';
       const { data: expense, error } = await supabase.from('expenses')
         .insert({
           user_id: session.user.id,
@@ -1492,7 +1488,17 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
                   Split with {selectedMemberIds.length} of {groupMembers.length}
                   <span className="app-composer-chevron" aria-hidden="true">⌃</span>
                 </button>
-                <span className="app-composer-hint">Add a category in your message, e.g. Food: Dinner 1200</span>
+                <label className="app-expense-category-picker">
+                  <span>Category</span>
+                  <select
+                    value={expenseCategory}
+                    onChange={(event) => setExpenseCategory(event.target.value)}
+                    disabled={addingExpense}
+                    aria-label="Choose expense category"
+                  >
+                    {expenseCategories.map((category) => <option key={category} value={category}>{category}</option>)}
+                  </select>
+                </label>
               </div>
               <div className="app-composer-input">
                 <span className="app-composer-sparkle" aria-hidden="true">✦</span>

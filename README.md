@@ -112,11 +112,10 @@ Authentication → URL Configuration, allow your app URL as a redirect URL.
 
 ## Expense management
 
-Add expenses from the chat composer at the bottom of the group screen. Include the amount and,
-optionally, a category in the message (for example, `Food: Dinner 1200` or `Travel cab 450`).
-Supported categories are Travel, Food, Entertainment, Stationery, and Other. Clear transport
-expenses such as bus, cab, and train fares are categorized as Travel; other uncategorized
-expenses are filed under Other. On the Home tab, use **Search by category** to filter expenses.
+Add expenses from the chat composer at the bottom of the group screen. Include the amount and
+select a category from the dropdown; it defaults to Other. Supported categories are Travel,
+Food, Entertainment, Stationery, and Other. On the Home tab, use **Search by category** to
+filter expenses.
 
 Choose the group members who share the expense. The selected members split it equally, with
 any leftover paise assigned one at a time in member-list order. The top summary shows total
