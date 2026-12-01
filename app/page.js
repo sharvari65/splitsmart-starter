@@ -611,18 +611,24 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
   };
 
   const shareGroupInvite = async (group = currentGroup) => {
-    if (!group) return;
+    if (!group?.join_code) {
+      setActionError('We couldn’t create an invite because this group’s invite code is unavailable.');
+      return;
+    }
+    const groupName = typeof group.name === 'string' && group.name.trim()
+      ? group.name.trim()
+      : 'my group';
     const inviteUrl = new URL('/', window.location.origin);
     inviteUrl.search = '';
     inviteUrl.hash = '';
     inviteUrl.searchParams.set('join', group.join_code);
-    const message = `Join my SplitSmart group "${group.name}" to track shared expenses together.`;
+    const message = `Join my SplitSmart group "${groupName}" to track shared expenses together.`;
     setActionError('');
     setActionNotice('');
 
     if (navigator.share) {
       try {
-        await navigator.share({ title: `Join ${group.name} on SplitSmart`, text: message, url: inviteUrl.toString() });
+        await navigator.share({ title: `Join ${groupName} on SplitSmart`, text: message, url: inviteUrl.toString() });
         setActionNotice('Invitation shared.');
         return;
       } catch (error) {
@@ -1141,7 +1147,7 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
         {activeTab === 'home' && currentGroup && (
           <div className="app-invite-code app-dashboard-invite">
             <span>Invite code <b>{currentGroup.join_code}</b></span>
-            <button type="button" onClick={shareGroupInvite}>Share invite</button>
+            <button type="button" onClick={() => shareGroupInvite()}>Share invite</button>
           </div>
         )}
 
@@ -1250,7 +1256,7 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
                     <span>{loadingMembers ? 'Loading members…' : `${groupMembers.length} ${groupMembers.length === 1 ? 'member' : 'members'}`}</span>
                   </div>
                   <div className="app-members-actions">
-                    {currentGroup && <button type="button" onClick={shareGroupInvite}>Share invite</button>}
+                    {currentGroup && <button type="button" onClick={() => shareGroupInvite()}>Share invite</button>}
                     {isGroupAdmin && (
                       <button
                         className="app-danger-action"
