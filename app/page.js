@@ -12,6 +12,18 @@ const expenseCategories = [
   'Stationery',
   'Other',
 ];
+const inferExpenseCategory = (value) => (
+  /\b(bus|buses|cab|taxi|train|metro|flight|airfare|uber|ola|rickshaw|auto|fuel|petrol|toll|parking|fare)\b/i.test(String(value || ''))
+    ? 'Travel'
+    : ''
+);
+const getExpenseCategory = (expense) => {
+  const category = expenseCategories.find((option) => (
+    option.toLocaleLowerCase() === String(expense.category || '').trim().toLocaleLowerCase()
+  ));
+  if (category && category !== 'Other') return category;
+  return inferExpenseCategory(expense.name) || category || 'Other';
+};
 const getGroupIcon = (name = '') => {
   const normalizedName = name.toLocaleLowerCase();
   if (/\b(trip|travel|vacation|holiday)\b/.test(normalizedName)) return { icon: '✈️', kind: 'travel' };
@@ -113,6 +125,7 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
   const [groupId, setGroupId] = useState(initialGroupId);
   const [activeTab, setActiveTab] = useState(initialTab);
   const [groupSearch, setGroupSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
   const [groupSummaries, setGroupSummaries] = useState({});
   const [loadingGroupSummaries, setLoadingGroupSummaries] = useState(false);
   const [groupOverviewError, setGroupOverviewError] = useState('');
@@ -129,7 +142,6 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
   const [loadingMembers, setLoadingMembers] = useState(false);
   const [membersError, setMembersError] = useState('');
   const [text, setText] = useState('');
-  const [personFilter, setPersonFilter] = useState('');
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [splitMenuOpen, setSplitMenuOpen] = useState(false);
   const [addingExpense, setAddingExpense] = useState(false);
@@ -150,6 +162,7 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
   const [groupsError, setGroupsError] = useState('');
   const [actionError, setActionError] = useState('');
   const [actionNotice, setActionNotice] = useState('');
+  const [groupActionBusy, setGroupActionBusy] = useState('');
   const [pendingInviteCode, setPendingInviteCode] = useState('');
   const joiningInviteRef = useRef('');
 
@@ -464,7 +477,7 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
     if (chatFeedRef.current && !loadingExpenses) {
       chatFeedRef.current.scrollTop = chatFeedRef.current.scrollHeight;
     }
-  }, [groupId, loadingExpenses, expenses.length, personFilter]);
+  }, [groupId, loadingExpenses, expenses.length]);
 
   const signUp = async (event) => {
     event.preventDefault();
@@ -617,32 +630,28 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
 
   const currentGroup = groups.find((g) => g.id === groupId);
   const currentGroupIcon = currentGroup ? getGroupIcon(currentGroup.name) : null;
+  const isGroupAdmin = currentGroup?.created_by === session?.user?.id;
   const filteredGroups = groups
     .filter((group) => group.name.toLocaleLowerCase().includes(groupSearch.trim().toLocaleLowerCase()));
   const groupBalanceTotals = Object.values(groupSummaries).reduce((totals, summary) => ({
     youGet: totals.youGet + summary.youGet,
     youPay: totals.youPay + summary.youPay,
   }), { youGet: 0, youPay: 0 });
-  const filteredExpenses = personFilter
-    ? expenses.filter((expense) => (
-      (Array.isArray(expense.split_member_ids) && expense.split_member_ids.includes(personFilter))
-      || (expense.created_by || expense.user_id) === personFilter
-    ))
+  const categoryFilteredExpenses = activeTab === 'home' && categoryFilter
+    ? expenses.filter((expense) => getExpenseCategory(expense) === categoryFilter)
     : expenses;
-  const filteredTotal = filteredExpenses.reduce((sum, expense) => sum + Number(expense.amount || 0), 0);
-  const summaryMemberId = personFilter || session?.user?.id;
-  const currentUserShare = filteredExpenses.reduce((sum, expense) => {
+  const totalSpent = categoryFilteredExpenses.reduce((sum, expense) => sum + Number(expense.amount || 0), 0);
+  const summaryMemberId = session?.user?.id;
+  const currentUserShare = categoryFilteredExpenses.reduce((sum, expense) => {
     const shares = Array.isArray(expense.split_member_ids) && expense.split_member_ids.length
       ? getEqualShares(Number(expense.amount), expense.split_member_ids)
       : [];
     return sum + (shares.find((share) => share.userId === summaryMemberId)?.amount || 0);
   }, 0);
-  const summaryShareCount = filteredExpenses.filter((expense) => (
+  const summaryShareCount = categoryFilteredExpenses.filter((expense) => (
     Array.isArray(expense.split_member_ids) && expense.split_member_ids.includes(summaryMemberId)
   )).length;
-  const summaryShareLabel = personFilter
-    ? `${groupMembers.find((member) => member.userId === personFilter)?.name || 'Member'}'s share`
-    : 'Your share';
+  const summaryShareLabel = 'Your share';
   const currentGroupBalance = getCurrentUserGroupBalance(expenses, groupMembers, profileNames, session?.user?.id);
   const currentGroupBalanceLabel = currentGroupBalance.amount > 0
     ? 'You get'
@@ -711,9 +720,12 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
       const paidBy = typeof split.paidBy === 'string' && split.paidBy.trim()
         ? split.paidBy.trim()
         : 'You';
-      const category = expenseCategories.find((option) => (
+      const parsedCategory = expenseCategories.find((option) => (
         option.toLowerCase() === String(split.category || '').trim().toLowerCase()
-      )) || 'Other';
+      ));
+      const category = parsedCategory && parsedCategory !== 'Other'
+        ? parsedCategory
+        : inferExpenseCategory(`${t} ${name}`) || parsedCategory || 'Other';
       const { data: expense, error } = await supabase.from('expenses')
         .insert({
           user_id: session.user.id,
@@ -758,7 +770,7 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
     setEditingExpenseId(expense.id);
     setEditTitle(expense.name);
     setEditAmount(String(expense.amount));
-    setEditCategory(expense.category || 'Other');
+    setEditCategory(getExpenseCategory(expense));
     setActionError('');
   };
 
@@ -827,6 +839,62 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
       setActionError('We couldn’t remove that expense. Please try again.');
     } finally {
       setBusyExpenseId('');
+    }
+  };
+
+  const removeGroupMember = async (member) => {
+    if (!isGroupAdmin || member.userId === session.user.id || groupActionBusy) return;
+    if (!window.confirm(`Remove ${member.name} from this group?`)) return;
+    setGroupActionBusy(`remove:${member.userId}`);
+    setActionError('');
+    setActionNotice('');
+    try {
+      const { error } = await supabase.rpc('remove_group_member', {
+        p_group_id: groupId,
+        p_user_id: member.userId,
+      });
+      if (error) {
+        setActionError('We couldn’t remove this member. Run the latest supabase/schema_hour6.sql and try again.');
+        return;
+      }
+      setGroupMembers((members) => members.filter((item) => item.userId !== member.userId));
+      setSelectedMemberIds((memberIds) => memberIds.filter((userId) => userId !== member.userId));
+      setActionNotice(`${member.name} was removed from the group.`);
+    } catch {
+      setActionError('We couldn’t remove this member. Please try again.');
+    } finally {
+      setGroupActionBusy('');
+    }
+  };
+
+  const deleteGroup = async () => {
+    if (!isGroupAdmin || !currentGroup || groupActionBusy) return;
+    if (!window.confirm(`Delete "${currentGroup.name}" and all of its expenses? This cannot be undone.`)) return;
+    setGroupActionBusy('delete');
+    setActionError('');
+    setActionNotice('');
+    try {
+      const { error } = await supabase.rpc('delete_group', { p_group_id: groupId });
+      if (error) {
+        setActionError('We couldn’t delete this group. Run the latest supabase/schema_hour6.sql and try again.');
+        return;
+      }
+      const remainingGroups = groups.filter((group) => group.id !== groupId);
+      setGroups(remainingGroups);
+      setGroupId(remainingGroups[0]?.id || '');
+      setGroupSummaries((summaries) => {
+        const updated = { ...summaries };
+        delete updated[groupId];
+        return updated;
+      });
+      setCategoryFilter('');
+      setActiveTab('groups');
+      router.replace('/');
+      setActionNotice('Group deleted.');
+    } catch {
+      setActionError('We couldn’t delete this group. Please try again.');
+    } finally {
+      setGroupActionBusy('');
     }
   };
 
@@ -959,24 +1027,6 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
             <div className="app-brand" style={styles.brand}><div style={styles.logo}>S</div><div style={styles.title}>SplitSmart</div></div>
           )}
           <div className="app-header-actions">
-            {(activeTab === 'home' || activeTab === 'group-detail') && groupId && (
-              <label className="app-filter-control">
-                <span>Person</span>
-                <select
-                  className="app-person-filter"
-                  value={personFilter}
-                  onChange={(event) => setPersonFilter(event.target.value)}
-                  aria-label="Filter expenses by group member"
-                >
-                  <option value="">Everyone</option>
-                  {groupMembers.map((member) => (
-                    <option key={member.userId} value={member.userId}>
-                      {member.name}{member.userId === session.user.id ? ' (You)' : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
             <div className="app-account">
               <button
                 className="app-account-toggle"
@@ -1012,6 +1062,42 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
         {actionError && <div style={styles.actionError} role="alert">{actionError}</div>}
         {actionNotice && <div style={styles.actionNotice} role="status">{actionNotice}</div>}
 
+        {activeTab === 'home' && groups.length > 0 && (
+          <div className="app-groups-tools app-category-tools">
+            <label className="app-groups-search">
+              <span aria-hidden="true">▦</span>
+              <select
+                className="app-home-group-filter"
+                value={groupId}
+                onChange={(event) => {
+                  setGroupId(event.target.value);
+                  setCategoryFilter('');
+                }}
+                aria-label="Choose group to view expenses"
+              >
+                {groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+              </select>
+            </label>
+          </div>
+        )}
+
+        {activeTab === 'home' && groupId && (
+          <div className="app-groups-tools app-category-tools">
+            <label className="app-groups-search">
+              <span aria-hidden="true">⌕</span>
+              <select
+                className="app-category-filter"
+                value={categoryFilter}
+                onChange={(event) => setCategoryFilter(event.target.value)}
+                aria-label="Filter expenses by category"
+              >
+                <option value="">Search by category</option>
+                {expenseCategories.map((category) => <option key={category} value={category}>{category}</option>)}
+              </select>
+            </label>
+          </div>
+        )}
+
         {activeTab === 'members' && (
           <div className="app-group-bar app-dashboard-group">
             <div className="app-group-heading">
@@ -1022,7 +1108,7 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
                   value={groupId}
                   onChange={(event) => {
                     setGroupId(event.target.value);
-                    setPersonFilter('');
+                    setCategoryFilter('');
                     setSplitMenuOpen(false);
                   }}
                   aria-label="Choose expense group"
@@ -1155,10 +1241,22 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
               <>
                 <div className="app-members-heading">
                   <div>
-                    <h2>{currentGroup?.name || 'Group members'}</h2>
+                    <h2>Members</h2>
                     <span>{loadingMembers ? 'Loading members…' : `${groupMembers.length} ${groupMembers.length === 1 ? 'member' : 'members'}`}</span>
                   </div>
-                  {currentGroup && <button type="button" onClick={shareGroupInvite}>Share invite</button>}
+                  <div className="app-members-actions">
+                    {currentGroup && <button type="button" onClick={shareGroupInvite}>Share invite</button>}
+                    {isGroupAdmin && (
+                      <button
+                        className="app-danger-action"
+                        type="button"
+                        disabled={Boolean(groupActionBusy)}
+                        onClick={deleteGroup}
+                      >
+                        {groupActionBusy === 'delete' ? 'Deleting…' : 'Delete group'}
+                      </button>
+                    )}
+                  </div>
                 </div>
                 {loadingMembers ? (
                   <div className="app-group-list-status" role="status">Loading group members…</div>
@@ -1175,8 +1273,18 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
                         </span>
                         <span className="app-member-card-info">
                           <strong>{member.name}{member.userId === session.user.id ? ' (You)' : ''}</strong>
-                          <small>{member.userId === session.user.id ? 'Group admin' : 'Group member'}</small>
+                          <small>{member.userId === currentGroup?.created_by ? 'Group admin' : 'Group member'}</small>
                         </span>
+                        {isGroupAdmin && member.userId !== session.user.id && (
+                          <button
+                            className="app-member-remove"
+                            type="button"
+                            disabled={Boolean(groupActionBusy)}
+                            onClick={() => removeGroupMember(member)}
+                          >
+                            {groupActionBusy === `remove:${member.userId}` ? 'Removing…' : 'Remove'}
+                          </button>
+                        )}
                       </article>
                     ))}
                   </div>
@@ -1188,9 +1296,9 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
           <>
             <section className={`app-summary${activeTab === 'group-detail' ? ' app-detail-summary' : ''}`} aria-label="Group expense summary">
               <article className="app-summary-card app-summary-spent">
-                <span>{activeTab === 'group-detail' ? 'Spent' : personFilter ? 'Matching spend' : 'Total spent'}</span>
-                <strong>{inr(filteredTotal)}</strong>
-                <small>{filteredExpenses.length} {filteredExpenses.length === 1 ? 'expense' : 'expenses'}</small>
+                <span>{activeTab === 'group-detail' ? 'Spent' : categoryFilter ? 'Matching spend' : 'Total spent'}</span>
+                <strong>{inr(totalSpent)}</strong>
+                <small>{categoryFilteredExpenses.length} {categoryFilteredExpenses.length === 1 ? 'expense' : 'expenses'}</small>
               </article>
               {activeTab === 'group-detail' ? (
                 <article className={`app-summary-card app-summary-share${currentGroupBalance.amount < 0 ? ' app-summary-owe' : ''}`}>
@@ -1202,7 +1310,7 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
                 <article className="app-summary-card app-summary-share">
                   <span>{summaryShareLabel}</span>
                   <strong>{summaryShareCount ? inr(currentUserShare) : '—'}</strong>
-                  <small>{summaryShareCount ? 'Across the expenses shown' : 'No split recorded in view'}</small>
+                  <small>{summaryShareCount ? 'Across the expenses shown' : 'No split recorded'}</small>
                 </article>
               )}
             </section>
@@ -1220,13 +1328,13 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
                   <strong>No expenses yet</strong>
                   <span>Start the conversation with your first group expense.</span>
                 </div>
-              ) : filteredExpenses.length === 0 ? (
+              ) : categoryFilteredExpenses.length === 0 ? (
                 <div className="app-chat-empty" role="status">
                   <span className="app-empty-icon" aria-hidden="true">⌕</span>
                   <strong>No matching expenses</strong>
-                  <span>Try another person or switch back to Everyone.</span>
+                  <span>{categoryFilter ? 'Try a different category or select Search by category to show all expenses.' : 'There are no expenses to show.'}</span>
                 </div>
-              ) : filteredExpenses.map((e) => {
+              ) : categoryFilteredExpenses.map((e) => {
                 const canManage = e.user_id === session.user.id;
                 const creatorId = e.created_by || e.user_id;
                 const isCreator = creatorId === session.user.id;
@@ -1303,7 +1411,7 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
                       </div>
                       <div className="app-expense-byline">
                         {paidBy === 'You' ? 'You paid' : `Paid by ${paidBy}`}
-                        {' · '}{e.category || 'Other'}
+                        {' · '}{getExpenseCategory(e)}
                         {' · '}{splitShares.length ? `${splitShares.length} person split` : 'Not split'}
                       </div>
                       {splitShares.length > 0 && (
@@ -1467,7 +1575,8 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
             </section>
           </div>
         )}
-        <nav className="app-bottom-nav" aria-label="Main navigation">
+      </div>
+      <nav className="app-bottom-nav" aria-label="Main navigation">
           {[
             { id: 'home', label: 'Home' },
             { id: 'groups', label: 'Group' },
@@ -1515,8 +1624,7 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
               </button>
             );
           })}
-        </nav>
-      </div>
+      </nav>
     </main>
   );
 }

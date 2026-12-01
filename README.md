@@ -86,7 +86,8 @@ For group expenses, also run [`supabase/schema_hour6.sql`](./supabase/schema_hou
 `schema.sql`. If you rerun `schema.sql`, rerun `schema_hour6.sql` afterward to restore the
 group-scoped expense permissions. The latest `schema_hour6.sql` also installs the secure
 `create_group` function, which creates the group and adds its creator as the first member in
-one operation.
+one operation. The latest version also lets the group creator remove members or delete the
+group; these admin-only actions are enforced by database functions.
 
 Signup requires a first and last name, a 10-digit Indian mobile number, email, and password.
 The phone field displays the `+91` country code and accepts digits only. Supabase Auth stores
@@ -98,6 +99,10 @@ any stored phone number. Row-level security limits profile access to the owner a
 group members. Group members can read names for expense attribution; mobile numbers are not
 granted to app users.
 
+The group creator is the group admin. Admins can remove other members or delete the group from
+the Members tab; deleting a group also deletes its expenses. Rerun `supabase/schema_hour6.sql`
+to install the protected admin operations.
+
 ## Group invitations
 
 Select a group and choose **Share invite** to send a referral message containing a join link.
@@ -107,9 +112,9 @@ Recipients who open the link are added to the group after signing in or creating
 
 Add expenses from the chat composer at the bottom of the group screen. Include the amount and,
 optionally, a category in the message (for example, `Food: Dinner 1200` or `Travel cab 450`).
-Supported categories are Travel, Food, Entertainment, Stationery, and Other; entries without
-a category are filed under Other. Use the person filter at the top to narrow the conversation
-to expenses a group member shares or added.
+Supported categories are Travel, Food, Entertainment, Stationery, and Other. Clear transport
+expenses such as bus, cab, and train fares are categorized as Travel; other uncategorized
+expenses are filed under Other. On the Home tab, use **Search by category** to filter expenses.
 
 Choose the group members who share the expense. The selected members split it equally, with
 any leftover paise assigned one at a time in member-list order. The top summary shows total

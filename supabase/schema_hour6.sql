@@ -54,6 +54,70 @@ $$;
 revoke all on function public.create_group(text) from public, anon;
 grant execute on function public.create_group(text) to authenticated;
 
+create or replace function public.remove_group_member(p_group_id uuid, p_user_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  current_user_id uuid := auth.uid();
+  group_creator uuid;
+begin
+  if current_user_id is null then
+    raise exception 'Sign in is required to remove a group member';
+  end if;
+
+  select created_by into group_creator
+  from public.groups
+  where id = p_group_id;
+
+  if group_creator is distinct from current_user_id then
+    raise exception 'Only the group admin can remove members';
+  end if;
+  if p_user_id = group_creator then
+    raise exception 'The group admin cannot be removed';
+  end if;
+
+  delete from public.group_members
+  where group_id = p_group_id and user_id = p_user_id;
+
+  if not found then
+    raise exception 'Group member not found';
+  end if;
+end;
+$$;
+revoke all on function public.remove_group_member(uuid, uuid) from public, anon;
+grant execute on function public.remove_group_member(uuid, uuid) to authenticated;
+
+create or replace function public.delete_group(p_group_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  current_user_id uuid := auth.uid();
+  group_creator uuid;
+begin
+  if current_user_id is null then
+    raise exception 'Sign in is required to delete a group';
+  end if;
+
+  select created_by into group_creator
+  from public.groups
+  where id = p_group_id;
+
+  if group_creator is distinct from current_user_id then
+    raise exception 'Only the group admin can delete this group';
+  end if;
+
+  delete from public.groups where id = p_group_id;
+end;
+$$;
+revoke all on function public.delete_group(uuid) from public, anon;
+grant execute on function public.delete_group(uuid) to authenticated;
+
 -- every expense now belongs to a group
 alter table expenses add column if not exists group_id uuid references groups(id) on delete cascade;
 

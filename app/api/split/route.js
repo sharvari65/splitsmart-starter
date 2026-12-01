@@ -14,7 +14,8 @@ export async function POST(req) {
     'paidBy (string), description (short expense title), and category (string).\n\n' +
     'Category must be exactly one of Travel, Food, Entertainment, Stationery, or Other. ' +
     'If the sentence starts with one of these category names or uses it as a #tag, assign that category and omit the category word or tag from description. ' +
-    'If no category is specified, use Other.\n\n' +
+    'If no category is specified but the expense clearly involves transport (such as a bus, cab, taxi, train, metro, flight, or fare), use Travel. ' +
+    'If no category is specified and no category can be inferred, use Other.\n\n' +
     'People is the total number sharing the expense, including the user. ' +
     '"Split with 2 friends" means 3 people total: You and 2 friends. ' +
     '"Just me" means 1 person: You. ' +
@@ -31,6 +32,8 @@ export async function POST(req) {
     '{"amount":1200,"people":1,"each":1200,"paidBy":"You","description":"Dinner","category":"Other"}\n' +
     '- "Food: Dinner 1200" -> ' +
     '{"amount":1200,"people":1,"each":1200,"paidBy":"You","description":"Dinner","category":"Food"}\n' +
+    '- "Bus 40" -> ' +
+    '{"amount":40,"people":1,"each":40,"paidBy":"You","description":"Bus","category":"Travel"}\n' +
     '- "Dinner cost 1200, split with 2 friends" -> ' +
     '{"amount":1200,"people":3,"each":400,"paidBy":"You and 2 friends","description":"Dinner","category":"Other"}\n' +
     '- "Just me, lunch was 800" -> ' +
