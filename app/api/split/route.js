@@ -11,10 +11,14 @@ export async function POST(req) {
     'Convert the plain-English expense sentence into a bill split. ' +
     'Return ONLY strict JSON with exactly these keys: ' +
     'amount (number), people (whole number), each (number), ' +
-    'paidBy (string), and description (short expense title).\n\n' +
+    'paidBy (string), description (short expense title), and category (string).\n\n' +
+    'Category must be exactly one of Travel, Food, Entertainment, Stationery, or Other. ' +
+    'If the sentence starts with one of these category names or uses it as a #tag, assign that category and omit the category word or tag from description. ' +
+    'If no category is specified, use Other.\n\n' +
     'People is the total number sharing the expense, including the user. ' +
     '"Split with 2 friends" means 3 people total: You and 2 friends. ' +
     '"Just me" means 1 person: You. ' +
+    'For a short entry with a title followed by a number, treat the final number as the amount and the preceding words as the description. ' +
     'Count named people only when they share the expense. ' +
     'Calculate each as amount divided by people and round to 2 decimal places.\n\n' +
     'Paid-by rules: When the sentence says an expense is split with friends or named people, ' +
@@ -23,17 +27,21 @@ export async function POST(req) {
     'If the sentence explicitly says one person paid, use only that person as paidBy. ' +
     'If no one else is specified as payer and there is no joint split, use "You".\n\n' +
     'Examples:\n' +
+    '- "Dinner 1200" -> ' +
+    '{"amount":1200,"people":1,"each":1200,"paidBy":"You","description":"Dinner","category":"Other"}\n' +
+    '- "Food: Dinner 1200" -> ' +
+    '{"amount":1200,"people":1,"each":1200,"paidBy":"You","description":"Dinner","category":"Food"}\n' +
     '- "Dinner cost 1200, split with 2 friends" -> ' +
-    '{"amount":1200,"people":3,"each":400,"paidBy":"You and 2 friends","description":"Dinner"}\n' +
+    '{"amount":1200,"people":3,"each":400,"paidBy":"You and 2 friends","description":"Dinner","category":"Other"}\n' +
     '- "Just me, lunch was 800" -> ' +
-    '{"amount":800,"people":1,"each":800,"paidBy":"You","description":"Lunch"}\n' +
+    '{"amount":800,"people":1,"each":800,"paidBy":"You","description":"Lunch","category":"Other"}\n' +
     '- "Dinner for 1200, split among me, Raj and Priya" -> ' +
-    '{"amount":1200,"people":3,"each":400,"paidBy":"You, Raj, and Priya","description":"Dinner"}\n' +
+    '{"amount":1200,"people":3,"each":400,"paidBy":"You, Raj, and Priya","description":"Dinner","category":"Other"}\n' +
     '- "Raj paid 900 for dinner split among me, Raj and Priya" -> ' +
-    '{"amount":900,"people":3,"each":300,"paidBy":"Raj","description":"Dinner"}\n\n' +
+    '{"amount":900,"people":3,"each":300,"paidBy":"Raj","description":"Dinner","category":"Other"}\n\n' +
     'No markdown or extra words. ' +
     '- "paid 600 for the movie, split 3 ways" -> ' +
-    '{"amount":600,"people":3,"each":200,"paidBy":"You and 2 friends","description":"Movie"}\n' +
+    '{"amount":600,"people":3,"each":200,"paidBy":"You and 2 friends","description":"Movie","category":"Other"}\n' +
     'Sentence: "' + sentence + '"';
     // The free AI can be busy — try up to 3 times before giving up.
     // me, raj and priya had dinner for 1200
