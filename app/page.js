@@ -1035,7 +1035,7 @@ export function SplitSmartApp({ initialGroupId = '', initialTab = 'groups' }) {
               </button>
             </div>
           ) : (
-            <div className="app-brand" style={styles.brand}><div style={styles.logo}>S</div><div style={styles.title}>SplitSmart</div></div>
+            <div className="app-brand" style={styles.brand}><div style={styles.logo}>S</div><div style={styles.title}>SplitSmart1.0</div></div>
           )}
           <div className="app-header-actions">
             <div className="app-account">
